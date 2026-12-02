@@ -55,7 +55,7 @@ rotación de certificados y a Scout. Esa pasarela solo reenvía `/api/**`, y `be
 
 ## Duración de la sesión de `bella login`
 
-Una sesión de `bella login` dura **como máximo un día**: 24 horas en total y 12 horas sin uso. Después, `bella login` abre de nuevo el navegador, así que cuenta con iniciar sesión a diario. El límite lo fija el servidor, por lo que también vale para las versiones antiguas de la CLI. El inicio de sesión es para una persona frente al teclado: para CI, scripts y todo lo desatendido usa una clave de API o la identidad de carga de trabajo. El cliente de inicio de sesión no admite el flujo de contraseña, así que un usuario y una contraseña no se pueden cambiar directamente por un token.
+Una sesión de `bella login` dura **hasta 30 días**, o 7 días sin uso. Después, `bella login` abre de nuevo el navegador. `bella logout` cierra además la sesión en el servidor, no solo la quita de tu equipo. El inicio de sesión es para una persona frente al teclado: para CI, scripts y todo lo desatendido usa una clave de API o la identidad de carga de trabajo. El cliente de inicio de sesión no admite el flujo de contraseña, así que un usuario y una contraseña no se pueden cambiar directamente por un token.
 
 ## Identidad de carga de trabajo (sin claves)
 
