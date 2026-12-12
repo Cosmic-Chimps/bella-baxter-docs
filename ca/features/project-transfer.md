@@ -30,7 +30,7 @@ Comprova cada punt. Bella rebutja la transferència fins que es treguin els elem
 
 - **Claus TOTP.** Bella no pot llegir de tornada una llavor TOTP, així que no la pot copiar. Elimina les claus i torna a registrar-les a la destinació després.
 - **Leases actius.** Són els leases de secrets que Bella registra, que pots veure i revocar. Espera que caduquin o revoca'ls.
-- **Destinacions de desplegament de certificats** als entorns del projecte.
+- **Objectius de certificat** als entorns del projecte.
 - **Delegacions DNS** als entorns del projecte.
 - **Àmbits d'escaneig de Scout i dominis reclamats** als entorns del projecte.
 
@@ -78,7 +78,7 @@ Bella ho comprova de nou en començar l'execució i just abans d'eliminar l'orig
 | Claus de signatura de tokens de l'entorn | Es creen claus noves | Actualitza tot el que verifiqui tokens amb les claus anteriors |
 | Claus TOTP | Bloquegen la transferència | Elimina-les primer i torna a registrar-les a la destinació |
 | Leases actius | Bloquegen la transferència | Espera que caduquin o revoca'ls |
-| Destinacions de desplegament de certificats, delegacions DNS, àmbits d'escaneig de Scout i dominis reclamats | Bloquegen la transferència | Treu-los primer i torna a configurar-los a la destinació |
+| Objectius de certificat, delegacions DNS, àmbits d'escaneig de Scout i dominis reclamats | Bloquegen la transferència | Treu-los primer i torna a configurar-los a la destinació |
 | Credencials dinàmiques de bases de dades | Bella no en guarda registre, així que no bloquegen. Els seus leases caduquen al teu motor de base de dades | Res |
 | Entorns arxivats | No s'enduen. La vista prèvia els llista, amb el seu nombre de secrets, i s'eliminen juntament amb l'origen | Res |
 | Troballes de seguretat | No es copien. La destinació torna a escanejar el projecte | Res |
@@ -265,7 +265,7 @@ Si ets propietari de només una de les dues organitzacions, reprendre i abandona
 
 | `failureCode` | Què significa | Què fer |
 |---|---|---|
-| `blocked` | Ha aparegut alguna cosa que bloqueja una transferència mentre l'execució treballava: una clau TOTP, un lease, una destinació de desplegament de certificats, una delegació DNS, o un àmbit o domini reclamat de Scout | Treu-ho i reprèn |
+| `blocked` | Ha aparegut alguna cosa que bloqueja una transferència mentre l'execució treballava: una clau TOTP, un lease, un objectiu de certificat, una delegació DNS, o un àmbit o domini reclamat de Scout | Treu-ho i reprèn |
 | `owner-lost` | La persona que ha iniciat l'execució ja no és propietària activa de les dues organitzacions. Un propietari suspès en qualsevol de les dues no compta | Restaura el rol de propietari d'aquesta persona i reprèn. O abandona |
 | `target-inactive` | L'organització de destinació ja no és activa | Espera que torni a ser activa i reprèn. O abandona |
 | `provider-shares-storage` | Un proveïdor que has assignat arriba al mateix emmagatzematge que el proveïdor al qual substitueix. Copiar sobreescriuria l'original | Abandona i comença de nou amb un altre proveïdor o un slug nou |
@@ -296,7 +296,7 @@ Fes això en ordre:
 3. **Reinicia la confiança.** Fes que els hosts confiïn en l'autoritat SSH nova i que les parts que hi confien confiïn en l'autoritat PKI nova. Emet els certificats de nou. Actualitza les càrregues de treball i les polítiques que nomenin un SPIFFE ID.
 4. **Actualitza els ID desats.** Canvia l'ID d'entorn a la configuració de CI i de Kubernetes.
 5. **Reconnecta les aplicacions connectades.** Cada persona torna a connectar la seva aplicació.
-6. **Torna a configurar el que has tret:** claus TOTP, destinacions de desplegament de certificats, delegacions DNS i àmbits d'escaneig de Scout.
+6. **Torna a configurar el que has tret:** claus TOTP, objectius de certificat, delegacions DNS i àmbits d'escaneig de Scout.
 7. **Comprova una lectura.** Llegeix un secret amb una clau nova per confirmar que els serveis funcionen.
 
 ## Organitzacions que exigeixen dispositius registrats

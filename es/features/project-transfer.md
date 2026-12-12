@@ -30,7 +30,7 @@ Comprueba cada punto. Bella rechaza la transferencia hasta que se quiten los ele
 
 - **Claves TOTP.** Bella no puede leer de vuelta una semilla TOTP, así que no puede copiarla. Elimina las claves y vuelve a registrarlas en el destino después.
 - **Leases activos.** Son los leases de secretos que Bella registra, que puedes ver y revocar. Espera a que caduquen o revócalos.
-- **Destinos de despliegue de certificados** en los entornos del proyecto.
+- **Objetivos de certificado** en los entornos del proyecto.
 - **Delegaciones DNS** en los entornos del proyecto.
 - **Ámbitos de escaneo de Scout y dominios reclamados** en los entornos del proyecto.
 
@@ -78,7 +78,7 @@ Bella lo comprueba de nuevo al empezar la ejecución y justo antes de eliminar e
 | Claves de firma de tokens del entorno | Se crean claves nuevas | Actualiza todo lo que verifique tokens con las claves anteriores |
 | Claves TOTP | Bloquean la transferencia | Elimínalas primero y vuelve a registrarlas en el destino |
 | Leases activos | Bloquean la transferencia | Espera a que caduquen o revócalos |
-| Destinos de despliegue de certificados, delegaciones DNS, ámbitos de escaneo de Scout y dominios reclamados | Bloquean la transferencia | Quítalos primero y vuelve a configurarlos en el destino |
+| Objetivos de certificado, delegaciones DNS, ámbitos de escaneo de Scout y dominios reclamados | Bloquean la transferencia | Quítalos primero y vuelve a configurarlos en el destino |
 | Credenciales dinámicas de bases de datos | Bella no guarda registro de ellas, así que no bloquean. Sus leases caducan en tu motor de base de datos | Nada |
 | Entornos archivados | No se llevan. La vista previa los lista, con su número de secretos, y se eliminan junto con el origen | Nada |
 | Hallazgos de seguridad | No se copian. El destino vuelve a escanear el proyecto | Nada |
@@ -265,7 +265,7 @@ Si eres propietario de solo una de las dos organizaciones, reanudar y abandonar 
 
 | `failureCode` | Qué significa | Qué hacer |
 |---|---|---|
-| `blocked` | Apareció algo que bloquea una transferencia mientras la ejecución trabajaba: una clave TOTP, un lease, un destino de despliegue de certificados, una delegación DNS, o un ámbito o dominio reclamado de Scout | Quítalo y reanuda |
+| `blocked` | Apareció algo que bloquea una transferencia mientras la ejecución trabajaba: una clave TOTP, un lease, un objetivo de certificado, una delegación DNS, o un ámbito o dominio reclamado de Scout | Quítalo y reanuda |
 | `owner-lost` | La persona que inició la ejecución ya no es propietaria activa de las dos organizaciones. Un propietario suspendido en cualquiera de las dos no cuenta | Restaura el rol de propietario de esa persona y reanuda. O abandona |
 | `target-inactive` | La organización de destino ya no está activa | Espera a que vuelva a estar activa y reanuda. O abandona |
 | `provider-shares-storage` | Un proveedor que asignaste llega al mismo almacenamiento que el proveedor al que reemplaza. Copiar sobrescribiría el original | Abandona y empieza de nuevo con otro proveedor o un slug nuevo |
@@ -296,7 +296,7 @@ Haz esto en orden:
 3. **Reinicia la confianza.** Haz que los hosts confíen en la autoridad SSH nueva y que las partes que confían confíen en la autoridad PKI nueva. Emite los certificados de nuevo. Actualiza las cargas de trabajo y las políticas que nombren un SPIFFE ID.
 4. **Actualiza los ID guardados.** Cambia el ID de entorno en la configuración de CI y de Kubernetes.
 5. **Reconecta las aplicaciones conectadas.** Cada persona vuelve a conectar su aplicación.
-6. **Vuelve a configurar lo que quitaste:** claves TOTP, destinos de despliegue de certificados, delegaciones DNS y ámbitos de escaneo de Scout.
+6. **Vuelve a configurar lo que quitaste:** claves TOTP, objetivos de certificado, delegaciones DNS y ámbitos de escaneo de Scout.
 7. **Comprueba una lectura.** Lee un secreto con una clave nueva para confirmar que los servicios funcionan.
 
 ## Organizaciones que exigen dispositivos registrados

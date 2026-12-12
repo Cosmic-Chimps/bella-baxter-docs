@@ -35,8 +35,15 @@ cd bella-selfhosted-<version>
 Antes de arrancar nada, `up` verifica la firma de cada imagen y se niega a
 arrancar si alguna no se verifica. Después arranca el plano de infraestructura
 (PostgreSQL, Redis, dos vaults OpenBao, Keycloak y su proxy de salida) y el
-**asistente de configuración**, e imprime la URL del asistente y un token de un
-solo uso.
+**asistente de configuración**, e imprime la URL del asistente y el token de
+configuración.
+
+El token de configuración desbloquea la página del asistente. Sigue funcionando después de la
+instalación, hasta que lo rotes, porque la misma página abre el vault tras cada reinicio.
+Trátalo como un secreto, con el mismo cuidado que los kits de recuperación. Haz que la página
+del asistente solo sea accesible desde la red de administración del host o una VPN de
+administración, nunca desde internet. Si tienes que publicarla, ponla detrás de tu propio
+control de acceso.
 
 El asistente automatiza todo lo que antes era un runbook manual:
 
@@ -46,7 +53,7 @@ El asistente automatiza todo lo que antes era un runbook manual:
    en el SAN — instalas `ca.crt` una vez en cada máquina cliente.
 2. **Inicialización de vaults** — inicializa el vault de sellado (Shamir) y el
    principal (auto-unseal por transit), mostrando cada kit de recuperación
-   **exactamente una vez**.
+   **exactamente una vez**. Consulta [Guardar los kits de recuperación](#recovery-kits).
 3. **Aprovisionamiento** — políticas, AppRoles y credenciales de servicio,
    verificadas con login real antes de continuar.
 4. **Identidad** — el realm de Keycloak, clientes, roles, TOTP y tu cuenta de
@@ -59,6 +66,35 @@ Al terminar el asistente:
 ```
 
 y abre `https://<tu-ip>`.
+
+### Guardar los kits de recuperación {#recovery-kits}
+
+Un kit de recuperación es el conjunto de claves y el token root de un vault. El asistente muestra
+dos kits, uno por vault, en una pantalla titulada **Recovery kit**. El kit del vault de sellado
+contiene las tres claves de unseal, y necesitas dos de ellas tras cada reinicio del host. La
+página del asistente está en inglés, así que los nombres de la pantalla aparecen aquí tal cual.
+
+Quien tenga un kit de recuperación puede tomar el control total de ese vault. El kit del
+vault de sellado reúne las tres claves de unseal y el token root en un solo archivo, así que
+basta una copia. Dos de las tres claves abren el vault, así que puedes repartir la custodia:
+
+- da cada clave de unseal a una persona distinta, o guárdala en un sitio distinto, de modo que
+  ninguna persona ni ningún sitio tenga dos;
+- guarda el token root aparte de las claves, y protégelo al menos igual de bien: el token root
+  por sí solo da el control total del vault, por bien repartidas que estén las claves.
+
+No lo repartas tanto que no puedas reunir dos claves tras un reinicio. Con tres claves y dos
+necesarias, puedes perder una y seguir abriendo el vault.
+
+En cada pantalla **Recovery kit**:
+
+1. Elige **Download recovery kit**. El archivo se llama `bella-baxter-recovery-kit.json`.
+2. Guarda el archivo sin conexión, lejos de este host. Si repartes la custodia, hazlo ahora,
+   antes de continuar.
+3. Marca **I stored this kit somewhere safe and offline**.
+4. Elige **Continue**. El botón sigue desactivado hasta que marcas la casilla.
+
+El asistente no vuelve a mostrar un kit después de continuar.
 
 ### Instalación aislada (air-gapped)
 
@@ -87,16 +123,33 @@ imágenes en tu propio registro, porque las firmas no viajan con `cosign load`; 
 almacén de imágenes containerd de Docker no está probado. Los comandos exactos y las
 comprobaciones están en el `INSTALL.md` del bundle, sección "Air-gapped install".
 
+La página del asistente tampoco necesita conexión a internet. El host sirve la página con sus
+fuentes, y la página no carga nada de ningún otro sitio.
+
 ### Tras un reinicio del host
 
-El vault de sellado se vuelve a sellar en cada reinicio, por diseño. Abre la
-URL del asistente, entra con el token de operaciones y pega 2 de tus 3 claves
-de unseal — el vault principal se abre solo vía transit y la plataforma se
-recupera automáticamente.
+El vault de sellado se vuelve a sellar en cada reinicio, por diseño, así que una persona tiene
+que abrirlo. Hasta entonces, **System health** en la página del asistente muestra
+`seal-openbao` como `sealed — unseal below`.
+
+1. Abre la URL del asistente.
+2. Pega el token de configuración en **Setup token** y elige **Unlock**.
+3. En **Unseal after reboot**, pega 2 de tus 3 claves de unseal y elige **Unseal**.
+   La página vacía los dos campos de clave cuando eliges **Unseal**, sea cual sea la
+   respuesta. Si responde `still sealed (1/2 shares)`, el vault ha aceptado una clave: pega
+   solo una clave más, distinta. Si responde
+   `unseal failed — could not reach the setup service`, pega las claves de nuevo y reintenta.
+
+El vault principal se abre entonces solo vía transit y la plataforma se recupera automáticamente.
+
+Si perdiste de vista la dirección o el token, el script imprime los dos. Al token lo llama
+token de operaciones:
 
 ```sh
-./bella.sh unseal    # imprime la URL + token si los perdiste de vista
+./bella.sh unseal
 ```
+
+El token de configuración y el token de operaciones son el mismo token.
 
 ### Verificación de email en una instalación aislada (air-gapped)
 

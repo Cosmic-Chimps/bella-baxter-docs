@@ -2,6 +2,8 @@
 
 Bella Baxter integrates with the [OpenBao / HashiCorp Vault PKI Secrets Engine](https://openbao.org/docs/secrets/pki/) to provide an internal Certificate Authority for your infrastructure. Issue short-lived TLS certificates on demand, automate renewal with ACME, and distribute your CA certificate to all services — no external CA required.
 
+Certificate rotation, in the **Certificates** section of an environment, is a separate feature. See [Certificate rotation](/features/certificate-rotation).
+
 ## How It Works
 
 ```

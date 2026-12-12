@@ -35,12 +35,18 @@ cd bella-selfhosted-<version>
 Before it starts anything, `up` verifies the signature of every image and
 refuses to start if one does not verify. It then starts the infrastructure plane
 (PostgreSQL, Redis, two OpenBao vaults, Keycloak and its egress proxy) and the
-**setup wizard**, then prints the wizard URL and a one-time setup token:
+**setup wizard**, then prints the wizard URL and the setup token:
 
 ```
 Setup wizard:  https://<your-ip>:9443
 Setup token:   ****************
 ```
+
+The setup token unlocks the wizard page. It keeps working after setup, until you rotate it,
+because the same page unseals the vault after every reboot. Treat it as a secret with the
+same care as the recovery kits. Make the wizard page reachable only from the host's admin
+network or an admin VPN, never from the public internet. If it must be published, put it
+behind your own access control.
 
 The wizard walks you through everything that used to be a manual runbook:
 
@@ -50,7 +56,7 @@ The wizard walks you through everything that used to be a manual runbook:
    in the SAN — you then install `ca.crt` on client machines once.
 2. **Vault initialization** — initializes the seal vault (Shamir, 2 of 3 unseal keys) and
    the main vault (transit auto-unseal), showing each recovery kit **exactly
-   once** behind a forced download.
+   once**. See [Storing the recovery kits](#recovery-kits).
 3. **Provisioning** — policies, AppRoles, and service credentials, verified by
    live login before the wizard proceeds.
 4. **Identity** — the Keycloak realm, clients, roles, TOTP enforcement, and
@@ -63,6 +69,34 @@ When the wizard finishes:
 ```
 
 and open `https://<your-ip>`.
+
+### Storing the recovery kits {#recovery-kits}
+
+A recovery kit is the set of keys and the root token of one vault. The wizard shows two
+kits, one for each vault, on a screen titled **Recovery kit**. The kit of the seal vault
+holds the three unseal keys, and you need two of them after every host reboot.
+
+Whoever holds a recovery kit can take full control of that vault. The seal vault's kit
+holds all three unseal keys and the root token in one file, so a single copy of it is
+enough. Two of the three unseal keys open the vault, so you can split the custody:
+
+- give each unseal key to a different person, or keep each in a different place, so that
+  no single person or place holds two of them;
+- keep the root token apart from the unseal keys, and protect it at least as well: the root
+  token alone gives full control of the vault, however well the keys are split.
+
+Do not split it so far that you cannot bring two keys together after a reboot. With three
+keys and two needed, you can lose one and still unseal.
+
+On each **Recovery kit** screen:
+
+1. Choose **Download recovery kit**. The file is named `bella-baxter-recovery-kit.json`.
+2. Store the file offline, away from this host. If you split the custody, do it now, before
+   you continue.
+3. Tick **I stored this kit somewhere safe and offline**.
+4. Choose **Continue**. The button stays disabled until the box is ticked.
+
+The wizard does not show a kit again after you continue.
 
 ### Air-gapped installation
 
@@ -91,15 +125,33 @@ the signatures do not travel with `cosign load`; and Docker's containerd image s
 untested. The exact commands and checks are in the bundle's `INSTALL.md`, section
 "Air-gapped install".
 
+The setup wizard's page needs no internet connection either. The host serves the page with
+its fonts, and the page loads nothing from anywhere else.
+
 ### After a reboot
 
-The seal vault re-seals on every host reboot by design. Open the wizard URL,
-log in with the ops token, and paste 2 of your 3 unseal keys — the main vault
-auto-unseals via transit and the platform recovers on its own.
+The seal vault re-seals on every host reboot by design, so a person has to unseal it.
+Until then, **System health** on the wizard page shows `seal-openbao` as
+`sealed — unseal below`.
+
+1. Open the wizard URL.
+2. Paste the setup token under **Setup token** and choose **Unlock**.
+3. Under **Unseal after reboot**, paste 2 of your 3 unseal keys and choose **Unseal**.
+   The page empties both key fields when you choose **Unseal**, whatever the answer. If it
+   answers `still sealed (1/2 shares)`, the vault has accepted one key: paste only one more,
+   different key. If it answers `unseal failed — could not reach the setup service`, paste
+   the keys again and retry.
+
+The main vault then auto-unseals via transit and the platform recovers on its own.
+
+If you have lost track of the address or the token, the script prints both. It calls the
+token the ops token:
 
 ```sh
-./bella.sh unseal    # prints the URL + token if you've lost track
+./bella.sh unseal
 ```
+
+The setup token and the ops token are the same token.
 
 ### Topology
 

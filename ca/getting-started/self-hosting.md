@@ -35,8 +35,15 @@ cd bella-selfhosted-<version>
 Abans d'arrencar res, `up` verifica la signatura de cada imatge i es nega a
 arrencar si alguna no es verifica. Després arrenca el pla d'infraestructura
 (PostgreSQL, Redis, dos vaults OpenBao, Keycloak i el seu proxy de sortida) i
-l'**assistent de configuració**, i imprimeix la URL de l'assistent i un token
-d'un sol ús.
+l'**assistent de configuració**, i imprimeix la URL de l'assistent i el token
+de configuració.
+
+El token de configuració desbloqueja la pàgina de l'assistent. Continua funcionant després de
+la instal·lació, fins que el rotis, perquè la mateixa pàgina obre el vault després de cada
+reinici. Tracta'l com un secret, amb la mateixa cura que els kits de recuperació. Fes que la
+pàgina de l'assistent només sigui accessible des de la xarxa d'administració del host o
+una VPN d'administració, mai des d'internet. Si l'has de publicar, posa-la darrere del teu
+propi control d'accés.
 
 L'assistent automatitza tot el que abans era un runbook manual:
 
@@ -46,7 +53,7 @@ L'assistent automatitza tot el que abans era un runbook manual:
    al SAN — instal·les `ca.crt` una sola vegada a cada màquina client.
 2. **Inicialització dels vaults** — inicialitza el vault de segellat (Shamir) i el
    principal (auto-unseal per transit), mostrant cada kit de recuperació
-   **exactament una vegada**.
+   **exactament una vegada**. Consulta [Guardar els kits de recuperació](#recovery-kits).
 3. **Aprovisionament** — polítiques, AppRoles i credencials de servei,
    verificades amb un login real abans de continuar.
 4. **Identitat** — el realm de Keycloak, els clients, els rols, el TOTP i el teu compte
@@ -59,6 +66,35 @@ Quan l'assistent acabi:
 ```
 
 i obre `https://<la-teva-ip>`.
+
+### Guardar els kits de recuperació {#recovery-kits}
+
+Un kit de recuperació és el conjunt de claus i el token root d'un vault. L'assistent mostra dos
+kits, un per vault, en una pantalla titulada **Recovery kit**. El kit del vault de segellat
+conté les tres claus d'unseal, i en necessites dues després de cada reinici del host. La pàgina
+de l'assistent és en anglès, així que els noms de la pantalla apareixen aquí tal qual.
+
+Qui tingui un kit de recuperació pot prendre el control total d'aquell vault. El kit del vault
+de segellat reuneix les tres claus d'unseal i el token root en un sol fitxer, així que n'hi ha
+prou amb una còpia. Dues de les tres claus obren el vault, així que pots repartir la custòdia:
+
+- dona cada clau d'unseal a una persona diferent, o desa-la en un lloc diferent, de manera que
+  cap persona ni cap lloc en tingui dues;
+- desa el token root a part de les claus, i protegeix-lo almenys igual de bé: el token root
+  per si sol dona el control total del vault, per ben repartides que estiguin les claus.
+
+No ho reparteixis tant que no puguis reunir dues claus després d'un reinici. Amb tres claus i
+dues de necessàries, en pots perdre una i continuar obrint el vault.
+
+A cada pantalla **Recovery kit**:
+
+1. Tria **Download recovery kit**. El fitxer es diu `bella-baxter-recovery-kit.json`.
+2. Desa el fitxer fora de línia, lluny d'aquest host. Si reparteixes la custòdia, fes-ho ara,
+   abans de continuar.
+3. Marca **I stored this kit somewhere safe and offline**.
+4. Tria **Continue**. El botó continua desactivat fins que marques la casella.
+
+L'assistent no torna a mostrar un kit després de continuar.
 
 ### Instal·lació aïllada (air-gapped)
 
@@ -87,16 +123,33 @@ imatges al teu propi registre, perquè les signatures no viatgen amb `cosign loa
 l'emmagatzematge d'imatges containerd de Docker no està provat. Les ordres exactes i les
 comprovacions són a l'`INSTALL.md` del bundle, secció "Air-gapped install".
 
+La pàgina de l'assistent tampoc no necessita connexió a internet. El host serveix la pàgina amb
+les seves fonts, i la pàgina no carrega res de cap altre lloc.
+
 ### Després d'un reinici del host
 
-El vault de segellat es torna a segellar a cada reinici, per disseny. Obre la
-URL de l'assistent, entra amb el token d'operacions i enganxa 2 de les teves 3 claus
-d'unseal — el vault principal s'obre sol via transit i la plataforma es
-recupera automàticament.
+El vault de segellat es torna a segellar a cada reinici, per disseny, així que una persona l'ha
+d'obrir. Fins aleshores, **System health** a la pàgina de l'assistent mostra `seal-openbao`
+com a `sealed — unseal below`.
+
+1. Obre la URL de l'assistent.
+2. Enganxa el token de configuració a **Setup token** i tria **Unlock**.
+3. A **Unseal after reboot**, enganxa 2 de les teves 3 claus d'unseal i tria **Unseal**.
+   La pàgina buida els dos camps de clau quan tries **Unseal**, sigui quina sigui la resposta.
+   Si respon `still sealed (1/2 shares)`, el vault ha acceptat una clau: enganxa només una
+   clau més, diferent. Si respon `unseal failed — could not reach the setup service`,
+   enganxa les claus de nou i torna-ho a provar.
+
+Aleshores el vault principal s'obre sol via transit i la plataforma es recupera automàticament.
+
+Si has perdut de vista l'adreça o el token, l'script imprimeix tots dos. Al token l'anomena
+token d'operacions:
 
 ```sh
-./bella.sh unseal    # imprimeix la URL + el token si els has perdut de vista
+./bella.sh unseal
 ```
+
+El token de configuració i el token d'operacions són el mateix token.
 
 ### Verificació de l'email en una instal·lació aïllada (air-gapped)
 
