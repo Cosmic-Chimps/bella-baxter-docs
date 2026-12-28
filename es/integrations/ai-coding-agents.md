@@ -164,5 +164,8 @@ con OAuth real, verificar una API key y grabar fixtures reales. La transcripció
 los fixtures y los logs nunca contuvieron el valor de un secreto. La persona siguió creando y
 rotando credenciales en un único sitio, y nunca hubo que confiarle esos valores al agente.
 
+Esto depende de que el agente siga estas reglas: la credencial con la que se ejecuta `bella run` puede
+leer valores, así que un agente que se las salte podría imprimir uno.
+
 Ver también: [MCP / IA](/es/integrations/mcp-ai), para que un asistente *gestione* secretos a
 través del servidor MCP de Bella.

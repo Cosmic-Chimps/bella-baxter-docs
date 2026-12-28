@@ -28,6 +28,8 @@ Necesitas:
 
 El agente de red necesita HTTPS de salida hacia una sola dirección: la dirección de la API de tu instalación. La ventana **Token de inscripción** da esa dirección, para que escribas una regla exacta de cortafuegos o de proxy. No hace falta abrir nada más.
 
+Bella debe servir toda su cadena de certificados. El agente de red comprueba la cadena y el nombre del certificado de Bella. No descarga ningún certificado intermedio que falte y no consulta ningún servicio de revocación, así que no se entera de que un certificado de Bella se haya revocado. Si administras tu propia instalación de Bella, usa un certificado de corta duración.
+
 Si el agente de red sale por un proxy de reenvío:
 
 - **Mantén abiertas las conexiones inactivas.** El proxy debe mantener abierta una conexión inactiva al menos los segundos que indica la ventana **Token de inscripción**. La cifra depende de tu instalación y siempre es mayor que la espera que fija Bella. Si el proxy corta la conexión antes, cada petición termina pronto, el agente de red se retira y espera, y no funciona a través de ese proxy. La salida del agente de red y la consola dicen por qué. Sube el tiempo de inactividad del proxy a la cifra que da la ventana, o exime de él la dirección de la API de tu instalación.
@@ -74,7 +76,7 @@ Un miembro desconocido, un miembro repetido, un archivo ausente o un archivo que
 1. **Verifica la imagen.** Cuando se publique la primera versión, esta página dará la referencia de la imagen y cómo comprobar su firma antes de iniciarla.
 2. **Guarda el token de inscripción** en un archivo del host, o tenlo a mano para pegarlo si usas la entrada estándar. Consulta [El token de inscripción](/es/features/network-agents-manage#enrolment-token). No lo pases nunca como argumento ni como variable de entorno: el agente de red no se inicia si encuentra el token en alguno de los dos.
 3. **Escribe el archivo del límite local** de la sección anterior.
-4. **Ejecuta el comando de inicio** exactamente como lo muestra la consola. La consola rellena la dirección de tu instalación y el id del agente de red. El comando nunca contiene el token.
+4. **Ejecuta el comando de inicio** como lo muestra la consola. Agrega solo las opciones que describe esta página, después de `run`: `--proxy`, `--added-authority-file` y `--host-label`. La consola rellena la dirección de tu instalación y el id del agente de red. El comando nunca contiene el token.
 
 El comando de inicio da al agente de red tres cosas del host:
 
@@ -84,7 +86,17 @@ El comando de inicio da al agente de red tres cosas del host:
 | El archivo del límite local | De un archivo que montaste de solo lectura. Es obligatorio en cada inicio. |
 | Un volumen de datos | Un volumen en el que escribe el agente de red. Conserva la identidad y la clave del agente de red entre reinicios. |
 
-El agente de red se ejecuta con un usuario sin privilegios y no abre ningún puerto.
+El agente de red se ejecuta con un usuario sin privilegios y no abre ningún puerto. El comando de inicio también limita lo que puede hacer el contenedor:
+
+- `--read-only`: no se puede escribir en el sistema de archivos propio del contenedor. El agente de red escribe solo en su volumen de datos.
+- `--cap-drop=ALL`: el contenedor no tiene ninguna capability de Linux. El agente de red no necesita ninguna.
+- `--security-opt=no-new-privileges`: ningún proceso del contenedor puede obtener más privilegios de los que tenía al empezar.
+
+El contenedor y su volumen de datos tienen un nombre propio: `bella-agent-<primeros 8 caracteres del id del agente>-<hora en que se emitió el token, en UTC>`. Cada token de inscripción que emites trae un comando con un nombre nuevo, porque un volumen antiguo contiene una clave antigua y el agente de red nunca reemplaza una clave.
+
+Para elegir el nombre que el agente de red informa de su host, agrega `--host-label <nombre>` después de `run` antes de iniciarlo por primera vez. El nombre tiene de 1 a 63 caracteres: letras, dígitos, puntos, guiones bajos y guiones. Es un texto para personas: Bella nunca lo usa como identidad ni como permiso, y no tiene que ser único. Se recomienda cuando el agente de red se ejecuta en un contenedor. Sin él, un agente de red en un contenedor informa `unnamed-container`.
+
+La imagen tiene una comprobación de salud. Se ejecuta con el mismo usuario del agente de red, lee un archivo de estado del volumen de datos y no abre ninguna conexión. El contenedor cuenta como sano mientras el agente de red está pendiente de activación o activo y el archivo tiene menos de 120 segundos. En cualquier otro estado no cuenta como sano.
 
 ## Leer la huella de la clave y activar
 
@@ -98,7 +110,7 @@ El agente de red la imprime cada vez que se inicia, antes de su primera llamada 
 
 Después, el agente de red imprime una línea por cada cambio de estado, no una por petición.
 
-Si el reloj del host es incorrecto, Bella rechaza la inscripción. El agente de red imprime su reloj junto al de Bella y se detiene. Corrige el reloj y ejecuta el mismo comando: el token sigue sin usarse.
+Si el reloj del host es incorrecto, Bella rechaza la inscripción. El agente de red imprime su reloj junto al de Bella y se detiene. Corrige el reloj, elimina el contenedor pero conserva su volumen de datos, y ejecuta de nuevo el mismo comando. El token sigue sin usarse, y el volumen contiene la clave que necesita el nuevo inicio. Si ejecutas el comando sin eliminar antes el contenedor, falla, porque el nombre del contenedor ya está en uso.
 
 ## Cuidar la clave {#key-custody}
 
@@ -113,6 +125,17 @@ El agente de red dice a Bella dónde guarda la clave y la consola lo muestra. Be
 
 Si pierdes el volumen, el token de inscripción ya está usado. Revoca el agente de red en la consola y agrega uno nuevo.
 
+## El registro local de llamadas {#call-record}
+
+El volumen de datos puede guardar también un registro local de llamadas: la carpeta `/var/lib/bella-network-agent/calls` dentro del contenedor. Es para ti, en el host. El agente de red nunca lo envía a Bella.
+
+- **Un archivo por día UTC**, llamado `<yyyy-MM-dd>.jsonl`, con una línea por cada llamada o rechazo. El agente de red conserva los últimos 30 archivos.
+- **Cada línea** dice cuándo el agente de red llamó al destino o lo rechazó, qué trabajo y de qué tipo era, el destino (dirección, puerto y nombre del servidor) cuando lo había, si fue `called` o `refused`, y el código de razón o el resultado.
+- **Ninguna línea contiene** contenido de certificados, una carga útil ni el cuerpo de un resultado.
+- **No prueba nada en ningún sentido.** Si el agente de red no puede escribir una línea, lo dice una vez y sigue. No tomes un registro ausente o vacío como señal de que no pasó nada, ni de que todo va bien.
+
+El registro nombra tus trabajos, así que mantén privada cualquier copia. Está en el mismo volumen que la clave: para conservar el registro antes de eliminar el volumen, copia solo la carpeta `calls`, como explica [Gestionar agentes de red](/es/features/network-agents-manage#revoke).
+
 ## Si no se inicia
 
 El agente de red imprime la razón antes de detenerse. Se detiene con uno de estos códigos de salida:
@@ -121,10 +144,10 @@ El agente de red imprime la razón antes de detenerse. Se detiene con uno de est
 | --- | --- | --- |
 | `2` | El comando es incorrecto: una opción desconocida, falta `--plane` o `--agent-id` en el primer inicio, o el token de inscripción dado como argumento o variable de entorno. | Copia de nuevo el comando de inicio desde la consola. Da el token en un archivo o por la entrada estándar. |
 | `3` | El archivo del límite local falta o no es válido. | Declara un límite local o «sin límite local», como se describe arriba. |
-| `4` | Bella rechazó la inscripción, o la huella de su respuesta difiere de la del propio agente de red. | Si la salida muestra dos relojes, corrige el reloj del host y ejecuta el mismo comando. Si no, revoca el agente de red y agrega uno nuevo. |
-| `5` | Bella rechazó el agente de red de forma definitiva: se revocó, caducó o su organización se archivó. | Agrega un agente de red nuevo. |
+| `4` | Bella rechazó la inscripción, o la huella de su respuesta difiere de la del propio agente de red. | Si la salida muestra dos relojes, corrige el reloj del host, elimina el contenedor pero conserva su volumen de datos, y ejecuta de nuevo el mismo comando. Si no, revoca el agente de red y agrega uno nuevo. |
+| `5` | Bella rechazó el agente de red de forma definitiva: se revocó, caducó o su organización se archivó. | Si caducó, emite en la consola un token de inscripción nuevo para él e inícialo con el comando nuevo: necesita un volumen de datos nuevo y vacío. Si se revocó, agrega un agente de red nuevo. Si su organización se archivó, agrega uno en una organización activa. |
 | `6` | El volumen de datos no se puede usar: no es escribible, no se puede leer la clave, los permisos o el propietario son incorrectos, o la clave o el id no coinciden con el volumen. | Corrige el volumen. No copies el volumen de otro agente de red. |
-| `7` | El archivo de la autoridad de certificación adicional no se puede leer o contiene algo que no son certificados. | Entrega un archivo PEM solo con certificados. |
+| `7` | La configuración de TLS no es válida: el archivo de la autoridad de certificación adicional no se puede leer o contiene algo que no son certificados, el conjunto de certificados del sistema falta o no se puede usar, o `SSL_CERT_FILE` o `SSL_CERT_DIR` está definida. | Entrega un archivo PEM solo con certificados. No definas `SSL_CERT_FILE` ni `SSL_CERT_DIR`. Fuera de la imagen, en Linux, el agente de red necesita el conjunto del sistema en `/etc/ssl/certs/ca-certificates.crt`; la imagen lo tiene. |
 
 Los rechazos temporales no detienen el agente de red. Espera, con pausas cada vez más largas, y lo intenta de nuevo.
 

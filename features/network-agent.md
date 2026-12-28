@@ -28,6 +28,8 @@ You need:
 
 The network agent needs outbound HTTPS to one address: the API address of your installation. The **Enrolment token** window gives that address, so you can write an exact firewall or proxy rule. Nothing else needs to be open.
 
+Bella must serve its whole certificate chain. The network agent checks the chain and the name of Bella's certificate. It downloads no missing intermediate certificate, and it asks no revocation service, so it does not notice that a certificate of Bella was revoked. If you run Bella yourself, give it a short-lived certificate.
+
 If the network agent goes out through a forward proxy:
 
 - **Keep idle connections open.** The proxy must keep an idle connection open for at least the number of seconds the **Enrolment token** window states. The figure depends on your installation and is always above the wait Bella sets. If the proxy cuts the connection sooner, every request ends early, the network agent backs off, and it does not work through that proxy. The network agent's output and the console say why. Raise the proxy's idle cutoff to the figure the window gives, or exempt the API address of your installation from it.
@@ -74,7 +76,7 @@ An unknown member, a repeated member, a missing file or a file the network agent
 1. **Verify the image.** When the first version is published, this page will give the image reference and how to check its signature before you start it.
 2. **Save the enrolment token** to a file on the host, or keep it ready to paste if you use standard input. See [The enrolment token](/features/network-agents-manage#enrolment-token). Never pass it as an argument or an environment variable: the network agent stops if it finds the token in either.
 3. **Write the local-limit file** from the previous section.
-4. **Run the start command** exactly as the console shows it. The console fills in your installation's address and the network agent's id. The command never contains the token.
+4. **Run the start command** as the console shows it. Add only the options this page describes, after `run`: `--proxy`, `--added-authority-file` and `--host-label`. The console fills in your installation's address and the network agent's id. The command never contains the token.
 
 The start command gives the network agent three things from the host:
 
@@ -84,7 +86,17 @@ The start command gives the network agent three things from the host:
 | The local-limit file | From a file you mounted read-only. It is required at every start. |
 | A data volume | A volume the network agent writes to. It keeps the network agent's identity and key between restarts. |
 
-The network agent runs as a user without privileges and opens no port.
+The network agent runs as a user without privileges and opens no port. The start command also limits what the container can do:
+
+- `--read-only`: nothing can be written to the container's own file system. The network agent writes only to its data volume.
+- `--cap-drop=ALL`: the container has no Linux capability. The network agent needs none.
+- `--security-opt=no-new-privileges`: no process in the container can gain more privileges than it started with.
+
+The container and its data volume have a name of their own: `bella-agent-<first 8 characters of the agent id>-<time the token was issued, in UTC>`. Each enrolment token you issue comes with a command that has a new name, because an old volume holds an old key and the network agent never replaces a key.
+
+To choose the name the network agent reports for its host, add `--host-label <name>` after `run` before you start it for the first time. The name has 1 to 63 characters: letters, digits, dots, underscores and hyphens. It is text for people: Bella never uses it as an identity or as a permission, and it need not be unique. It is recommended when the network agent runs in a container. Without it, a network agent in a container reports `unnamed-container`.
+
+The image has a health check. It runs as the network agent's own user, reads a status file in the data volume and opens no connection. The container counts as healthy while the network agent is waiting for activation or active and the file is less than 120 seconds old. In any other state it does not count as healthy.
 
 ## Read the key fingerprint and activate
 
@@ -98,7 +110,7 @@ The network agent prints it every time it starts, before its first call to Bella
 
 After that the network agent prints one line for each change of state, not one for each request.
 
-If the host's clock is wrong, Bella refuses the enrolment. The network agent prints its own clock beside Bella's, and stops. Fix the clock and run the same command: the token is still unused.
+If the host's clock is wrong, Bella refuses the enrolment. The network agent prints its own clock beside Bella's, and stops. Fix the clock, remove the container but keep its data volume, and run the same command again. The token is still unused, and the volume holds the key the new start needs. Running the command without removing the container first fails, because the container's name is taken.
 
 ## Keep the key safe {#key-custody}
 
@@ -113,6 +125,17 @@ The network agent tells Bella where it keeps the key, and the console shows that
 
 If you lose the volume, the enrolment token is already used. Revoke the network agent in the console and add a new one.
 
+## The local record of calls {#call-record}
+
+The data volume may also hold a local record of calls: the folder `/var/lib/bella-network-agent/calls` inside the container. It is for you, on the host. The network agent never sends it to Bella.
+
+- **One file for each UTC day**, named `<yyyy-MM-dd>.jsonl`, with one line for each call or refusal. The network agent keeps the last 30 files.
+- **Each line** says when the network agent called or refused the target, which job and kind it was, the target (address, port and server name) when there was one, whether it was `called` or `refused`, and the reason code or the outcome.
+- **No line contains** certificate content, a payload or a result body.
+- **It is not proof either way.** If the network agent cannot write a line, it says so once and carries on. Do not read a missing or empty record as a sign that nothing happened, or that all is well.
+
+The record names your jobs, so keep any copy private. It sits in the same volume as the key: to keep the record before you remove the volume, copy only the `calls` folder, as [Manage network agents](/features/network-agents-manage#revoke) explains.
+
 ## If it does not start
 
 The network agent prints the reason before it stops. It stops with one of these exit codes:
@@ -121,10 +144,10 @@ The network agent prints the reason before it stops. It stops with one of these 
 | --- | --- | --- |
 | `2` | The command is wrong: an unknown option, a missing `--plane` or `--agent-id` on the first start, or the enrolment token given as an argument or an environment variable. | Copy the start command again from the console. Give the token in a file or on standard input. |
 | `3` | The local-limit file is missing or invalid. | Declare a local limit or "no local limit" as described above. |
-| `4` | Bella refused the enrolment, or the fingerprint in its answer differs from the network agent's own. | If the output shows two clocks, fix the host's clock and run the same command. Otherwise revoke the network agent and add a new one. |
-| `5` | Bella refused the network agent for good: it was revoked, it expired, or its organisation was archived. | Add a new network agent. |
+| `4` | Bella refused the enrolment, or the fingerprint in its answer differs from the network agent's own. | If the output shows two clocks, fix the host's clock, remove the container but keep its data volume, and run the same command again. Otherwise revoke the network agent and add a new one. |
+| `5` | Bella refused the network agent for good: it was revoked, it expired, or its organisation was archived. | If it expired, issue a new enrolment token for it in the console and start it with the new command: it needs a new, empty data volume. If it was revoked, add a new network agent. If its organisation was archived, add one in an organisation that is active. |
 | `6` | The data volume cannot be used: it is not writable, the key cannot be read, the permissions or owner are wrong, or the key or the id do not match the volume. | Fix the volume. Do not copy a volume from another network agent. |
-| `7` | The added certificate authority file cannot be read or holds anything but certificates. | Give a PEM file with certificates only. |
+| `7` | The TLS setup is invalid: the added certificate authority file cannot be read or holds anything but certificates, the system's certificate bundle is missing or unusable, or `SSL_CERT_FILE` or `SSL_CERT_DIR` is set. | Give a PEM file with certificates only. Leave `SSL_CERT_FILE` and `SSL_CERT_DIR` unset. Outside the image, on Linux, the network agent needs the system bundle at `/etc/ssl/certs/ca-certificates.crt`; the image has it. |
 
 Temporary refusals do not stop the network agent. It waits, with longer pauses each time, and tries again.
 

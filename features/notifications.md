@@ -49,13 +49,16 @@ A `Custom` channel receives this JSON body:
 {
   "event_type": "secret.deleted",
   "title": "🗑️ Secret Deleted",
-  "message": "Secret `DATABASE_URL` was deleted",
+  "message": "Secret DATABASE_URL was deleted",
   "project_name": "my-api",
   "environment_name": "production",
   "resource_id": "DATABASE_URL",
-  "occurred_at": "2026-03-18T10:30:00Z"
+  "occurred_at": "2026-03-18T10:30:00.1234567+00:00"
 }
 ```
+
+`occurred_at` is an ISO 8601 time in UTC, written with the offset `+00:00`, not `Z`. It has up to seven
+decimal places of a second, or none.
 
 Use a [webhook](/features/webhooks) instead when you need a signed request or the event's full
 `metadata`.

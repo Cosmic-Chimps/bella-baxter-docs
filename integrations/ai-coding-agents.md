@@ -156,5 +156,8 @@ real OAuth, verify an API key, record real fixtures. The transcript, the reposit
 and the logs never held a secret value. The human kept creating and rotating credentials in one
 place, and the agent never needed to be trusted with them.
 
+This relies on the agent following these rules: the credential that runs `bella run` can read values, so
+an agent that breaks them could print one.
+
 See also: [MCP / AI Integration](/integrations/mcp-ai), for letting an assistant *manage* secrets
 through Bella's MCP server.

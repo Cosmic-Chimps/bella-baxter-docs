@@ -144,7 +144,7 @@ Once Bella is configured as an MCP server, you can ask your AI:
 
 - **Per-request HMAC signing** — `bella mcp` signs every request to Bella with HMAC-SHA256, a timestamp and a request signature. It never sends the raw key in an `Authorization: Bearer` header
 - **RBAC enforced** — if you can't access a secret in the CLI, the AI can't either
-- **Values never in prompt context** — `list_secret_keys` lists key names only, without values. `get_secret` fetches one value when explicitly requested
+- **Values only when asked** — `list_secret_keys` and `list_totp_keys` list names only, without values. `get_secret` returns one value when asked, `get_totp_code` returns a live one-time code, and `bella_issue_token` returns a short-lived credential. Whatever these return is then in the assistant's context like anything else it reads. When only the app needs a secret, have the agent start it with `bella sdk run` or `bella run` (see [AI coding agents](/integrations/ai-coding-agents)): the value goes to the process, and stays out of the conversation as long as the command does not print it. This keeps an agent that follows your rules from handling values. It does not stop one that sets out to read them, because the same credential can read values. Within one `bella mcp` session, a repeated `get_secret` for the same key may be answered from memory after Bella confirms that nothing changed. Bella logs the first read, not each repeat.
 - **Scoped tokens for agents** — `bella_issue_token` lets the AI issue a short-lived credential for a subtask, scoped to specific secret names, so it never needs your full API key
 - **API key scope** — create a dedicated API key for each AI host with only the environments it needs access to
 

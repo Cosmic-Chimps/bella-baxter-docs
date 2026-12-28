@@ -94,6 +94,7 @@ The page shows the name and the state at the top, with **Rename** and **Revoke n
 - **Environments it serves**, with **Change environments**.
 - **Notices**: shown only when someone presented one of this network agent's enrolment tokens after it could no longer be used: already used, expired, replaced by a newer token, or presented after the network agent was revoked. Bella refused it. Treat it as a sign that the token may have got out of where it should be. The section lists when it happened and links to the audit log.
 - **History**: who created the network agent and when, and who activated or revoked it and when.
+- **What stays on the host**: shown for a revoked or expired network agent, and for one that is not active yet when an earlier enrolment token was issued for it. See [What stays on the host](#left-on-host).
 
 While the **Activation** card is shown, it holds the fingerprint, the key custody, the host details and the environments. The **Identity** section then keeps only **Registered keys**, and **Environments it serves** is hidden.
 
@@ -106,7 +107,7 @@ While the **Activation** card is shown, it holds the fingerprint, the key custod
 | **Hardware key store** | A hardware key store keeps the key. |
 | **Module named by the host** | A module the host named keeps the key. |
 
-For **File on the data volume**, the page adds a warning: anyone with a copy of that volume can act as this network agent. Keep the volume out of backups, snapshots and image commits.
+For **File on the data volume**, the page adds a warning: anyone with a copy of that volume can act as this network agent. Keep the volume out of backups, snapshots and image commits. The page does not show this warning for a network agent that is **Revoked** or **Expired**, or that is waiting for a new enrolment token (**Waiting for the network agent** or **Enrolment token expired**).
 
 Whatever the value, the page notes under it that the network agent declared it and that Bella Baxter does not verify it.
 
@@ -153,6 +154,23 @@ You can revoke a network agent in any state except **Revoked**.
 2. Confirm with **Revoke**.
 
 From its next request, the network agent gets no job and Bella accepts no result from it. Jobs it held are recorded as not completed, and its enrolment tokens stop working. Revoking cannot be undone. To replace a revoked network agent, add a new one.
+
+### What stays on the host {#left-on-host}
+
+Revoking removes nothing on the network agent's host. If it was started there, its container and its data volume are still there, and the volume still holds its key, which no longer works.
+
+Once the network agent is revoked, its page shows a section, **What stays on the host**. It gives the start of the names of the container and the volume, `bella-agent-<first 8 characters of the agent id>-`, and two steps for a shell on the host, each with its own copy button. Each step works pasted alone:
+
+1. **List what will be removed.** This step removes nothing. If no container or volume on that host has a name that starts that way, the command says so in one line, and step 2 is not needed.
+2. **Remove the containers and the volumes.** If the list is what you expect, run this step. It removes the containers first, because Docker refuses to remove a volume that is in use.
+
+If Docker cannot be read, a step stops with an exit code other than 0 and removes nothing. A removal that fails also exits with a code other than 0. If you started the network agent with `sudo`, run the steps with `sudo` too, before every `docker`. Bella cannot see the host: if you do not manage it, send these steps to whoever does.
+
+For an **expired** network agent, the section says what to remove but gives no commands. For one that is **not active yet**, it tells you to remove what an earlier start command left, and names what the current command uses, which you must not remove.
+
+**The record of calls goes with the volume.** The data volume may also hold the network agent's [local record of calls](/features/network-agent#call-record), and removing the volume removes it. To keep it, copy only the folder `/var/lib/bella-network-agent/calls` before step 2: the rest of the volume holds the key, which nobody should copy, even when it no longer works. The record names your jobs, so keep the copy private.
+
+The console shows this note at step 2 only for a revoked network agent that was activated, because only an activated network agent is handed jobs. It says that the volume may hold the record, because an activated network agent may never have been handed a job.
 
 ## When Bella cannot confirm a change {#unconfirmed}
 

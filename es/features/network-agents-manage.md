@@ -94,6 +94,7 @@ La página muestra arriba el nombre y el estado, con **Cambiar nombre** y **Revo
 - **Entornos que atiende**, con **Cambiar entornos**.
 - **Avisos**: aparece solo cuando alguien presentó un token de inscripción de este agente de red que ya no se podía usar: ya usado, caducado, sustituido por uno más nuevo o presentado después de revocar el agente de red. Bella lo rechazó. Tómalo como señal de que ese token puede haber salido de donde debía. La sección indica cuándo ocurrió y enlaza al registro de auditoría.
 - **Historial**: quién creó el agente de red y cuándo, y quién lo activó o lo revocó y cuándo.
+- **Lo que queda en el host**: aparece para un agente de red revocado o caducado, y para uno que aún no está activo cuando se le emitió antes otro token de inscripción. Consulta [Lo que queda en el host](#left-on-host).
 
 Mientras se muestra la tarjeta **Activación**, ella contiene la huella, la custodia de la clave, los datos del host y los entornos. La sección **Identidad** conserva entonces solo **Claves registradas**, y **Entornos que atiende** queda oculta.
 
@@ -106,7 +107,7 @@ Mientras se muestra la tarjeta **Activación**, ella contiene la huella, la cust
 | **Almacén de claves de hardware** | Un almacén de claves de hardware guarda la clave. |
 | **Módulo indicado por el host** | Un módulo que indicó el host guarda la clave. |
 
-Con **Archivo en el volumen de datos**, la página agrega una advertencia: quien tenga una copia de ese volumen puede actuar como este agente de red. Deja el volumen fuera de las copias de seguridad, las instantáneas y las imágenes de contenedor.
+Con **Archivo en el volumen de datos**, la página agrega una advertencia: quien tenga una copia de ese volumen puede actuar como este agente de red. Deja el volumen fuera de las copias de seguridad, las instantáneas y las imágenes de contenedor. La página no muestra esta advertencia para un agente de red **Revocado** o **Caducado**, ni para uno que espera un token de inscripción nuevo (**Esperando al agente de red** o **Token de inscripción caducado**).
 
 Sea cual sea el valor, la página indica debajo que lo declaró el agente de red y que Bella Baxter no lo comprueba.
 
@@ -153,6 +154,23 @@ Puedes revocar un agente de red en cualquier estado excepto **Revocado**.
 2. Confirma con **Revocar**.
 
 Desde su siguiente petición, el agente de red no recibe trabajos y Bella no acepta sus resultados. Los trabajos que tenía quedan como no completados y sus tokens de inscripción dejan de servir. Revocar no se puede deshacer. Para sustituir un agente de red revocado, agrega uno nuevo.
+
+### Lo que queda en el host {#left-on-host}
+
+Revocar no elimina nada en el host del agente de red. Si se inició allí, su contenedor y su volumen de datos siguen ahí, y el volumen todavía contiene su clave, que ya no funciona.
+
+Cuando el agente de red está revocado, su página muestra una sección, **Lo que queda en el host**. Da el comienzo de los nombres del contenedor y del volumen, `bella-agent-<primeros 8 caracteres del id del agente>-`, y dos pasos para una shell en el host, cada uno con su propio botón de copiar. Cada paso funciona pegado por separado:
+
+1. **Lista lo que se va a eliminar.** Este paso no elimina nada. Si en ese host no hay contenedores ni volúmenes cuyo nombre empiece así, el comando lo dice en una línea y el paso 2 no hace falta.
+2. **Elimina los contenedores y los volúmenes.** Si la lista es la que esperas, ejecuta este paso. Elimina primero los contenedores, porque Docker no deja eliminar un volumen que está en uso.
+
+Si no se puede leer Docker, el paso se detiene con un código de salida distinto de 0 y no elimina nada. Una eliminación que falla también sale con un código distinto de 0. Si iniciaste el agente de red con `sudo`, ejecuta los pasos también con `sudo`, delante de cada `docker`. Bella no ve el host: si no lo administras, envía estos pasos a quien lo haga.
+
+Para un agente de red **caducado**, la sección dice qué eliminar, pero no da comandos. Para uno que **aún no está activo**, te dice que elimines lo que dejó un comando de inicio anterior y nombra lo que usa el comando actual, que no debes eliminar.
+
+**El registro de llamadas se va con el volumen.** El volumen de datos puede guardar también el [registro local de llamadas](/es/features/network-agent#call-record) del agente de red, y al eliminar el volumen se elimina. Para conservarlo, copia solo la carpeta `/var/lib/bella-network-agent/calls` antes del paso 2: el resto del volumen contiene la clave, que nadie debe copiar, ni siquiera cuando ya no funciona. El registro nombra tus trabajos, así que mantén privada la copia.
+
+La consola muestra esta nota en el paso 2 solo para un agente de red revocado que llegó a activarse, porque solo un agente de red activado recibe trabajos. Dice que el volumen puede contener el registro, porque un agente de red activado puede no haber recibido nunca un trabajo.
 
 ## Cuando Bella no puede confirmar un cambio {#unconfirmed}
 

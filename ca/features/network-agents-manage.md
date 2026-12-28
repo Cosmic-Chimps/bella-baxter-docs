@@ -94,6 +94,7 @@ La pàgina mostra a dalt el nom i l'estat, amb **Canvia el nom** i **Revoca l'ag
 - **Entorns que atén**, amb **Canvia els entorns**.
 - **Avisos**: apareix només quan algú ha presentat un token d'inscripció d'aquest agent de xarxa que ja no es podia fer servir: ja utilitzat, caducat, substituït per un de més nou o presentat després de revocar l'agent de xarxa. Bella l'ha rebutjat. Pren-t'ho com a senyal que aquest token pot haver sortit d'on havia de ser. La secció indica quan va passar i enllaça al registre d'auditoria.
 - **Historial**: qui va crear l'agent de xarxa i quan, i qui el va activar o revocar i quan.
+- **El que queda al host**: apareix per a un agent de xarxa revocat o caducat, i per a un que encara no està actiu quan se li ha emès abans un altre token d'inscripció. Consulta [El que queda al host](#left-on-host).
 
 Mentre es mostra la targeta **Activació**, conté l'empremta, la custòdia de la clau, les dades del host i els entorns. La secció **Identitat** conserva llavors només **Claus registrades**, i **Entorns que atén** queda amagada.
 
@@ -106,7 +107,7 @@ Mentre es mostra la targeta **Activació**, conté l'empremta, la custòdia de l
 | **Magatzem de claus de maquinari** | Un magatzem de claus de maquinari desa la clau. |
 | **Mòdul indicat pel host** | Un mòdul que ha indicat el host desa la clau. |
 
-Amb **Fitxer al volum de dades**, la pàgina afegeix un advertiment: qui tingui una còpia d'aquell volum pot actuar com aquest agent de xarxa. Deixa el volum fora de les còpies de seguretat, les instantànies i les imatges de contenidor.
+Amb **Fitxer al volum de dades**, la pàgina afegeix un advertiment: qui tingui una còpia d'aquell volum pot actuar com aquest agent de xarxa. Deixa el volum fora de les còpies de seguretat, les instantànies i les imatges de contenidor. La pàgina no mostra aquest advertiment per a un agent de xarxa **Revocat** o **Caducat**, ni per a un que espera un token d'inscripció nou (**Esperant l'agent de xarxa** o **Token d'inscripció caducat**).
 
 Sigui quin sigui el valor, la pàgina indica a sota que l'ha declarat l'agent de xarxa i que Bella Baxter no ho comprova.
 
@@ -153,6 +154,23 @@ Pots revocar un agent de xarxa en qualsevol estat excepte **Revocat**.
 2. Confirma amb **Revoca**.
 
 Des de la seva petició següent, l'agent de xarxa no rep tasques i Bella no n'accepta els resultats. Les tasques que tenia queden com a no completades i els seus tokens d'inscripció deixen de servir. Revocar no es pot desfer. Per substituir un agent de xarxa revocat, afegeix-ne un de nou.
+
+### El que queda al host {#left-on-host}
+
+Revocar no elimina res al host de l'agent de xarxa. Si s'hi ha iniciat, el seu contenidor i el seu volum de dades hi continuen, i el volum encara conté la seva clau, que ja no funciona.
+
+Quan l'agent de xarxa està revocat, la seva pàgina mostra una secció, **El que queda al host**. Dona el començament dels noms del contenidor i del volum, `bella-agent-<primers 8 caràcters de l'id de l'agent>-`, i dos passos per a una shell al host, cadascun amb el seu propi botó de copiar. Cada pas funciona enganxat per separat:
+
+1. **Llista el que s'eliminarà.** Aquest pas no elimina res. Si en aquest host no hi ha contenidors ni volums amb un nom que comenci així, l'ordre ho diu en una línia i el pas 2 no cal.
+2. **Elimina els contenidors i els volums.** Si la llista és la que esperes, executa aquest pas. Elimina primer els contenidors, perquè Docker no deixa eliminar un volum que és en ús.
+
+Si no es pot llegir Docker, el pas s'atura amb un codi de sortida diferent de 0 i no elimina res. Una eliminació que falla també surt amb un codi diferent de 0. Si vas iniciar l'agent de xarxa amb `sudo`, executa els passos també amb `sudo`, davant de cada `docker`. Bella no veu el host: si no l'administres, envia aquests passos a qui ho faci.
+
+Per a un agent de xarxa **caducat**, la secció diu què cal eliminar, però no dona ordres. Per a un que **encara no està actiu**, et diu que eliminis el que va deixar una ordre d'inici anterior i anomena el que fa servir l'ordre actual, que no has d'eliminar.
+
+**El registre de trucades se'n va amb el volum.** El volum de dades també pot contenir el [registre local de trucades](/ca/features/network-agent#call-record) de l'agent de xarxa, i en eliminar el volum s'elimina. Per conservar-lo, copia només la carpeta `/var/lib/bella-network-agent/calls` abans del pas 2: la resta del volum conté la clau, que ningú no ha de copiar, ni tan sols quan ja no funciona. El registre anomena les teves tasques, així que mantén privada la còpia.
+
+La consola mostra aquesta nota al pas 2 només per a un agent de xarxa revocat que ha arribat a activar-se, perquè només un agent de xarxa activat rep tasques. Diu que el volum pot contenir el registre, perquè un agent de xarxa activat pot no haver rebut mai una tasca.
 
 ## Quan Bella no pot confirmar un canvi {#unconfirmed}
 
